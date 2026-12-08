@@ -1,0 +1,30 @@
+// Prisma schema untuk aplikasi Renaissance Gallery
+// Dokumentasi: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Karya seni era Renaissance yang menjadi entitas utama katalog.
+model Artwork {
+  id            String   @id @default(cuid())
+  title         String
+  artist        String
+  year          Int
+  period        String
+  description   String
+  image         String   @default("")
+  isMasterpiece Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([period])
+  @@index([artist])
+}

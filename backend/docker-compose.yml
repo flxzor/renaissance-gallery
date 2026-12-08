@@ -1,0 +1,26 @@
+# PostgreSQL lokal untuk Renaissance Gallery.
+# Jalankan dengan: docker compose up -d
+# Hentikan dengan: docker compose down
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: renaissance-gallery-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: renaissance_gallery
+    ports:
+      # host:container — port host 5433 dipakai agar tidak bentrok
+      # dengan PostgreSQL bawaan sistem yang biasanya menempati 5432.
+      - '5433:5432'
+    volumes:
+      - renaissance_gallery_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d renaissance_gallery']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  renaissance_gallery_pgdata:

@@ -10,3 +10,5 @@ Thumbs.db
 *.tsbuildinfo
 AGENTS.md
 CLAUDE.md
+.freebuff/
+/src/generated/prisma
