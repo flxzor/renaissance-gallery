@@ -182,13 +182,59 @@ p {
 }
 .menu-toggle {
   display: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
   min-height: 44px;
-  padding: 0 1rem;
+  padding: 0;
   border: 1.5px solid var(--ink);
   background: transparent;
   color: var(--ink);
-  font: 600 0.95rem var(--font-ui);
   cursor: pointer;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+.menu-toggle:hover {
+  background: var(--ink);
+  color: var(--bg);
+}
+.menu-toggle__bars {
+  position: relative;
+  display: block;
+  width: 22px;
+  height: 14px;
+}
+.menu-toggle__bars span {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  background: currentColor;
+  transition:
+    top 0.2s,
+    transform 0.2s,
+    opacity 0.2s;
+}
+.menu-toggle__bars span:nth-child(1) {
+  top: 0;
+}
+.menu-toggle__bars span:nth-child(2) {
+  top: 6px;
+}
+.menu-toggle__bars span:nth-child(3) {
+  top: 12px;
+}
+.menu-toggle[aria-expanded="true"] .menu-toggle__bars span:nth-child(1) {
+  top: 6px;
+  transform: rotate(45deg);
+}
+.menu-toggle[aria-expanded="true"] .menu-toggle__bars span:nth-child(2) {
+  opacity: 0;
+}
+.menu-toggle[aria-expanded="true"] .menu-toggle__bars span:nth-child(3) {
+  top: 6px;
+  transform: rotate(-45deg);
 }
 .site-nav ul {
   display: flex;
