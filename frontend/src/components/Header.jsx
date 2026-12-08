@@ -21,9 +21,14 @@ function Header({ onOpenForm }) {
           className="menu-toggle"
           aria-expanded={menuOpen}
           aria-controls="main-nav"
+          aria-label={menuOpen ? "Tutup menu navigasi" : "Buka menu navigasi"}
           onClick={() => setMenuOpen((open) => !open)}
         >
-          {menuOpen ? "Tutup" : "Menu"}
+          <span className="menu-toggle__bars" aria-hidden="true">
+            <span />
+            <span />
+            <span />
+          </span>
         </button>
 
         <nav

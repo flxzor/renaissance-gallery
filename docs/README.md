@@ -7,9 +7,10 @@ Dokumentasi ini merangkum seluruh fungsi, arsitektur, dan logika kerja backend y
 ## 1. Arsitektur dan Komponen Utama
 
 Backend ini mengimplementasikan pola arsitektur MVC (Model-View-Controller):
-- **Model**: Direpresentasikan oleh Entity `Artwork` dan Data Transfer Object (`CreateArtworkDto` dan `UpdateArtworkDto`).
-- **Controller**: `ArtworksController` yang menerima request HTTP, memetakan routing, dan mendelegasikan tugas ke Service melalui Dependency Injection.
-- **Service**: `ArtworksService` yang mengelola logika bisnis, manipulasi array in-memory, dan validasi aturan domain (seperti duplikasi data dan keberadaan resource).
+- **Model**: Direpresentasikan oleh model Prisma `Artwork` (`prisma/schema.prisma`), Entity `Artwork`, dan Data Transfer Object (`CreateArtworkDto` dan `UpdateArtworkDto`).
+- **Controller**: `ArtworksController` yang menerima request HTTP, memetakan routing, dan mendelegasikan tugas ke Service melalui Dependency Injection. `ArtworksStatsController` menambahkan satu endpoint statistik.
+- **Service**: `ArtworksService` yang mengelola logika bisnis, operasi CRUD ke PostgreSQL melalui `PrismaService`, dan validasi aturan domain (seperti duplikasi data dan keberadaan resource).
+- **PrismaService**: Provider `@Global()` pada `src/prisma/prisma.service.ts` yang membungkus `PrismaClient` beserta lifecycle koneksi database.
 
 ---
 
@@ -49,56 +50,67 @@ Controller ini menangani seluruh endpoint HTTP untuk resource `/artworks` dengan
 - **Status Response**: `200 OK` jika berhasil, `404 Not Found` jika ID tidak ditemukan.
 - **Hasil Return**: Objek pesan konfirmasi dan salinan data yang dihapus (`{ message, deletedArtwork }`).
 
+### f. `getStatistics()` pada `ArtworksStatsController`
+- **HTTP Method**: `GET /artworks/stats`
+- **Fungsi**: Memanggil `ArtworksService.getStatistics()` untuk menghitung ringkasan koleksi dengan query lanjutan Prisma (`count`, `groupBy`, `aggregate`).
+- **Status Response**: `200 OK`.
+- **Hasil Return**: `{ totalArtworks, masterpieceCount, oldestYear, newestYear, perPeriod }`.
+- **Catatan Routing**: Controller statistik didaftarkan sebelum `ArtworksController` pada `artworks.module.ts` agar rute statis tidak tertangkap oleh `/artworks/:id`.
+
 ---
 
 ## 3. Dokumentasi Fungsi Service (`ArtworksService`)
 
 Lokasi: `backend/src/artworks/artworks.service.ts`
 
-Service bertindak sebagai penyimpan state dan eksekutor logika bisnis:
+Service bertindak sebagai eksekutor logika bisnis dan satu-satunya lapisan yang berbicara ke basis data:
 
-### a. State In-Memory (`artworks`)
-- Berupa array privat bertipe `Artwork[]` yang diinisialisasi dengan kumpulan lukisan Renaissance (seperti *Mona Lisa*, *The Birth of Venus*, *The School of Athens*, dsb.).
-- Perubahan data (tambah, edit, hapus) langsung merefleksikan array ini selama runtime aktif.
+### a. Penyimpanan Basis Data (`PrismaService`)
+- `ArtworksService` menerima `PrismaService` melalui konstruktor (`constructor(private readonly prisma: PrismaService) {}`).
+- Seluruh data karya seni berada di tabel `"Artwork"` pada PostgreSQL; tidak ada lagi array in-memory, sehingga data bertahan setelah server di-restart.
 
-### b. `create(createArtworkDto: CreateArtworkDto): Artwork`
+### b. `create(createArtworkDto: CreateArtworkDto): Promise<Artwork>`
 - **Alur Kerja**:
-  1. Memeriksa apakah judul karya seni yang diinput sudah ada di dalam array `artworks` (pencocokan case-insensitive).
+  1. `ensureTitleIsUnique()` memeriksa duplikasi judul dengan `prisma.artwork.findFirst({ where: { title: { equals, mode: 'insensitive' } } })`.
   2. Jika sudah ada, melemparkan `ConflictException`.
-  3. Jika belum ada, membentuk entitas `Artwork` baru dengan `id` berformat `art-<timestamp>`, nilai default `image` dan `isMasterpiece` jika tidak disertakan, serta data dari DTO.
-  4. Menambahkan item baru ke awal array menggunakan `this.artworks.unshift(newArtwork)`.
-  5. Mengembalikan data karya seni yang baru dibuat.
+  3. Jika belum ada, memanggil `prisma.artwork.create()` dengan nilai default `image = ''` dan `isMasterpiece = false` bila tidak dikirim.
+  4. Mengembalikan baris hasil `INSERT`.
 
-### c. `findAll(): Artwork[]`
+### c. `findAll(): Promise<Artwork[]>`
 - **Alur Kerja**:
-  - Mengembalikan seluruh elemen dari array `this.artworks`.
+  - `prisma.artwork.findMany({ orderBy: { createdAt: 'desc' } })`, sehingga karya terbaru tampil lebih dahulu (meniru perilaku `unshift()` sebelumnya).
 
-### d. `findOne(id: string): Artwork`
+### d. `findOne(id: string): Promise<Artwork>`
 - **Alur Kerja**:
-  1. Melakukan pencarian menggunakan `this.artworks.find((item) => item.id === id)`.
-  2. Jika data tidak ditemukan, melemparkan `NotFoundException` dengan pesan informasi ID terkait.
+  1. `prisma.artwork.findUnique({ where: { id } })`.
+  2. Jika `null`, melemparkan `NotFoundException` dengan pesan informasi ID terkait.
   3. Jika ditemukan, mengembalikan objek `Artwork`.
 
-### e. `update(id: string, updateArtworkDto: UpdateArtworkDto): Artwork`
+### e. `update(id: string, updateArtworkDto: UpdateArtworkDto): Promise<Artwork>`
 - **Alur Kerja**:
-  1. Mencari indeks data menggunakan `findIndex()`. Jika bernilai `-1`, melemparkan `NotFoundException`.
-  2. Jika `updateArtworkDto` menyertakan `title`, dilakukan verifikasi apakah judul baru tersebut sudah digunakan oleh karya seni lain dalam koleksi. Jika ya, melemparkan `ConflictException`.
-  3. Menggabungkan data lama dengan data baru menggunakan spread operator (`...this.artworks[index], ...updateArtworkDto`).
-  4. Mengembalikan data karya seni yang telah diperbarui.
+  1. `findOne(id)` memastikan data ada; jika tidak, `NotFoundException`.
+  2. Jika `title` dikirim, `ensureTitleIsUnique(title, id)` memastikan tidak bentrok dengan karya lain (case-insensitive).
+  3. `prisma.artwork.update({ where: { id }, data })` menyimpan perubahan parsial.
+  4. Error Prisma `P2025` (record hilang karena race condition) diterjemahkan menjadi `NotFoundException` oleh `rethrowIfNotFound()`.
 
-### f. `remove(id: string): { message: string; deletedArtwork: Artwork }`
+### f. `remove(id: string): Promise<{ message: string; deletedArtwork: Artwork }>`
 - **Alur Kerja**:
-  1. Mencari indeks data menggunakan `findIndex()`. Jika bernilai `-1`, melemparkan `NotFoundException`.
-  2. Menghapus item dari array menggunakan `this.artworks.splice(index, 1)`.
+  1. `findOne(id)` memastikan data ada.
+  2. `prisma.artwork.delete({ where: { id } })` menghapus baris dari tabel.
   3. Mengembalikan respons konfirmasi penghapusan beserta objek data yang dihapus.
+
+### g. `getStatistics()`
+- **Alur Kerja**:
+  1. Menjalankan `count()` total, `count({ where: { isMasterpiece: true } })`, `groupBy({ by: ['period'] })`, dan `aggregate({ _min/_max: { year } })` secara paralel.
+  2. Mengembalikan ringkasan `{ totalArtworks, masterpieceCount, oldestYear, newestYear, perPeriod }`.
 
 ---
 
 ## 4. Dokumentasi Struktur Data dan Validasi (Entity & DTO)
 
 ### a. Entity: `Artwork` (`src/artworks/entities/artwork.entity.ts`)
-Merepresentasikan skema data karya seni dengan 8 field bervariasi:
-- `id` (`string`): Pengenal unik data karya seni.
+Merepresentasikan skema data karya seni. Model Prisma `Artwork` menjadi sumber kebenaran struktur tabel di PostgreSQL, sedangkan kelas entitas dipakai sebagai tipe data di kode:
+- `id` (`string`): Pengenal unik data karya seni (primary key, default `cuid()`).
 - `title` (`string`): Judul lukisan.
 - `artist` (`string`): Nama seniman pembuat.
 - `year` (`number`): Tahun pembuatan (bertipe angka).
@@ -106,6 +118,8 @@ Merepresentasikan skema data karya seni dengan 8 field bervariasi:
 - `description` (`string`): Ulasan atau deskripsi karya seni.
 - `image` (`string`): Tautan URL gambar karya seni.
 - `isMasterpiece` (`boolean`): Penanda karya utama/mahakarya.
+- `createdAt` (`DateTime`): Waktu data dibuat (`@default(now())`).
+- `updatedAt` (`DateTime`): Waktu data terakhir diubah (`@updatedAt`).
 
 ### b. DTO: `CreateArtworkDto` (`src/artworks/dto/create-artwork.dto.ts`)
 Mengatur aturan validasi payload saat penambahan karya baru:
@@ -127,7 +141,7 @@ Mewarisi `PartialType(CreateArtworkDto)`, menjadikan seluruh aturan validasi pad
 Backend menggunakan exception standar bawaan `@nestjs/common`:
 
 1. **`NotFoundException`**
-   - **Kondisi**: Terjadi saat memanggil `GET`, `PATCH`, atau `DELETE` dengan ID yang tidak tercatat di dalam array data.
+   - **Kondisi**: Terjadi saat memanggil `GET`, `PATCH`, atau `DELETE` dengan ID yang tidak ada di tabel `"Artwork"`.
    - **Status Code**: `404 Not Found`
    - **Pesan Contoh**: `Karya seni dengan ID 'art-999' tidak ditemukan`
 

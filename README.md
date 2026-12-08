@@ -1,6 +1,6 @@
 # Renaissance Gallery - Fullstack App (NestJS + React)
 
-Aplikasi katalog digital karya seni era Renaissance yang dibangun menggunakan arsitektur MVC pada backend NestJS dan frontend React. Proyek ini merupakan pemenuhan **Tugas Perkuliahan BAB 9: NestJS Dasar + Struktur MVC**, yang menghubungkan backend REST API ke antarmuka pengguna frontend.
+Aplikasi katalog digital karya seni era Renaissance yang dibangun menggunakan arsitektur MVC pada backend NestJS dan frontend React. Proyek ini merupakan pemenuhan **Tugas Perkuliahan BAB 9: NestJS Dasar + Struktur MVC**, yang menghubungkan backend REST API ke antarmuka pengguna frontend, lalu dilanjutkan pada **pekan berikutnya dengan integrasi PostgreSQL melalui Prisma ORM** sehingga seluruh data tersimpan permanen.
 
 ---
 
@@ -11,10 +11,11 @@ Aplikasi katalog digital karya seni era Renaissance yang dibangun menggunakan ar
 4. [Validasi Data (DTO & ValidationPipe)](#validasi-data-dto--validationpipe)
 5. [Penanganan Exception](#penanganan-exception)
 6. [Daftar Endpoint API](#daftar-endpoint-api)
-7. [Pengujian REST Client](#pengujian-rest-client)
-8. [Integrasi Frontend & Backend](#integrasi-frontend--backend)
-9. [Panduan Menjalankan Proyek](#panduan-menjalankan-proyek)
-10. [Dokumentasi Fungsi Backend](./docs/README.md)
+7. [Basis Data PostgreSQL & Prisma ORM](#basis-data-postgresql--prisma-orm)
+8. [Pengujian REST Client](#pengujian-rest-client)
+9. [Integrasi Frontend & Backend](#integrasi-frontend--backend)
+10. [Panduan Menjalankan Proyek](#panduan-menjalankan-proyek)
+11. [Dokumentasi Fungsi Backend](./docs/README.md)
 
 ---
 
@@ -27,6 +28,8 @@ Aplikasi katalog digital karya seni era Renaissance yang dibangun menggunakan ar
   - Menghapus karya seni dari koleksi (*Delete*)
 - **Validasi Data Otomatis**: Menggunakan `class-validator` dan `ValidationPipe` global untuk memastikan integritas input.
 - **Error Handling**: Penanganan kesalahan menggunakan exception standar NestJS (`NotFoundException`, `ConflictException`, dan `BadRequestException`).
+- **Penyimpanan Permanen**: Seluruh karya seni disimpan di PostgreSQL melalui Prisma ORM, sehingga data tetap ada setelah server di-restart (bukan lagi array in-memory).
+- **Statistik Koleksi**: Endpoint tambahan `GET /artworks/stats` yang menghitung total karya, jumlah masterpiece, sebaran per periode, dan rentang tahun menggunakan `count()`, `groupBy()`, dan `aggregate()` Prisma.
 - **Koneksi Frontend-Backend**: Operasi frontend React secara langsung terhubung ke backend NestJS via REST API dengan dukungan CORS.
 
 ---
@@ -36,7 +39,7 @@ Data utama yang dikelola adalah **Artwork** (`src/artworks/entities/artwork.enti
 
 | Field | Tipe Data | Keterangan |
 | :--- | :--- | :--- |
-| `id` | `string` | Identifier unik karya seni (misal: `art-001` atau `art-1740000000000`) |
+| `id` | `string` | Identifier unik karya seni (primary key, dibuat otomatis dengan `cuid()`) |
 | `title` | `string` | Judul lukisan / karya seni |
 | `artist` | `string` | Nama seniman pembuat karya |
 | `year` | `number` | Tahun pembuatan karya seni |
@@ -44,6 +47,8 @@ Data utama yang dikelola adalah **Artwork** (`src/artworks/entities/artwork.enti
 | `description` | `string` | Deskripsi subjek atau latar belakang sejarah lukisan |
 | `image` | `string` | URL gambar lukisan |
 | `isMasterpiece` | `boolean` | Penanda apakah karya tergolong adikarya utama |
+| `createdAt` | `DateTime` | Waktu data dibuat (otomatis oleh Prisma) |
+| `updatedAt` | `DateTime` | Waktu data terakhir diubah (otomatis oleh Prisma) |
 
 ---
 
@@ -51,7 +56,7 @@ Data utama yang dikelola adalah **Artwork** (`src/artworks/entities/artwork.enti
 Struktur folder backend mengikuti pola MVC (Model-View-Controller) bawaan NestJS:
 - **Model**: Direpresentasikan oleh Entity `Artwork` (`src/artworks/entities/artwork.entity.ts`) dan DTO (`src/artworks/dto/`).
 - **Controller**: `ArtworksController` (`src/artworks/artworks.controller.ts`) menangani incoming request HTTP (GET, POST, PATCH, DELETE) dan meneruskannya ke Service.
-- **Service**: `ArtworksService` (`src/artworks/artworks.service.ts`) menangani logika bisnis dan manipulasi data di dalam array memori. Dependency Injection digunakan untuk menyuntikkan Service ke Controller.
+- **Service**: `ArtworksService` (`src/artworks/artworks.service.ts`) menangani logika bisnis dan operasi CRUD ke basis data melalui `PrismaService`. Dependency Injection digunakan untuk menyuntikkan Service ke Controller tanpa mengubah kode controller.
 
 ---
 
@@ -81,9 +86,90 @@ Backend menangani skenario error menggunakan exception bawaan NestJS:
 | :--- | :--- | :--- | :--- |
 | `GET` | `/artworks` | Mendapatkan semua karya seni | 200 OK |
 | `GET` | `/artworks/:id` | Mendapatkan detail karya seni berdasarkan ID | 200 OK |
+| `GET` | `/artworks/stats` | Statistik koleksi (query lanjutan: `count`, `groupBy`, `aggregate`) | 200 OK |
 | `POST` | `/artworks` | Menambahkan karya seni baru | 201 Created |
 | `PATCH` | `/artworks/:id` | Memperbarui karya seni sebagian | 200 OK |
 | `DELETE` | `/artworks/:id` | Menghapus karya seni berdasarkan ID | 200 OK |
+
+---
+
+## Basis Data PostgreSQL & Prisma ORM
+
+Sejak pekan ini, `ArtworksService` tidak lagi memakai array in-memory. Seluruh operasi CRUD dijalankan dengan **Prisma Client** ke **PostgreSQL**, sehingga data tetap tersimpan meskipun server NestJS di-restart.
+
+### 1. Skema Prisma
+Berkas: `backend/prisma/schema.prisma`
+
+```prisma
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Artwork {
+  id            String   @id @default(cuid())
+  title         String
+  artist        String
+  year          Int
+  period        String
+  description   String
+  image         String   @default("")
+  isMasterpiece Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([period])
+  @@index([artist])
+}
+```
+
+Catatan: `DATABASE_URL` dibaca dari `backend/.env` (contoh tersedia di `backend/.env.example`). Konfigurasi Prisma 7 berada di `backend/prisma7.config.ts` yang memuat `dotenv/config`.
+
+### 2. PrismaService sebagai Provider
+- `backend/src/prisma/prisma.service.ts` — `PrismaService` mewarisi `PrismaClient`, membuat koneksi lewat `PrismaPg` (driver adapter PostgreSQL), serta memanggil `$connect()` pada `onModuleInit` dan `$disconnect()` pada `onModuleDestroy`.
+- `backend/src/prisma/prisma.module.ts` — `PrismaModule` bersifat `@Global()` sehingga `PrismaService` dapat disuntikkan ke service mana pun.
+- `backend/src/artworks/artworks.module.ts` — mengimpor `PrismaModule` dan menyuntikkan `PrismaService` ke `ArtworksService`. **`ArtworksController` tidak berubah**; seluruh perubahan penyimpanan terjadi di lapisan service.
+
+### 3. Migrasi Awal
+```bash
+cd backend
+npx prisma migrate dev --name init_artwork
+```
+Perintah ini membuat folder `prisma/migrations/<timestamp>_init_artwork/migration.sql` dan mengeksekusinya sehingga tabel `"Artwork"` beserta indeksnya terbentuk di basis data.
+
+### 4. Data Awal (Seed)
+Enam karya seni dari versi Pekan 9 tersedia di `prisma/seed.sql` dan dapat dimuat ulang kapan saja:
+```bash
+cd backend
+npm run db:seed
+```
+
+### 5. Endpoint Statistik (Nilai Tambah)
+`GET /artworks/stats` memakai query lanjutan Prisma (`count`, `groupBy`, `aggregate`):
+```json
+{
+  "totalArtworks": 6,
+  "masterpieceCount": 5,
+  "oldestYear": 1480,
+  "newestYear": 1512,
+  "perPeriod": [
+    { "period": "Renaissance Tinggi", "count": 4 },
+    { "period": "Renaissance Awal", "count": 2 }
+  ]
+}
+```
+Rute ini didaftarkan oleh `ArtworksStatsController` sebelum `ArtworksController` agar tidak tertangkap oleh rute dinamis `/artworks/:id`.
+
+### 6. Membuktikan Data Tersimpan Permanen
+1. Tambah karya lewat `POST /artworks`.
+2. Hentikan server (`Ctrl+C`) lalu jalankan kembali `npm run start:dev`.
+3. Panggil `GET /artworks`; karya yang baru ditambahkan masih ada karena tersimpan di PostgreSQL.
 
 ---
 
@@ -130,14 +216,16 @@ Content-Type: application/json
 **Response (201 Created)**:
 ```json
 {
-  "id": "art-1740000000000",
+  "id": "cmxebher20000uscbnew1rew7",
   "title": "The Last Judgment",
   "artist": "Michelangelo",
   "year": 1541,
   "period": "Renaissance Tinggi",
   "description": "Fresko mahakarya di dinding altar Kapel Sistina yang menggambarkan kedatangan kedua Kristus.",
   "image": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a5/Michelangelo_-_The_Last_Judgment.jpg/800px-Michelangelo_-_The_Last_Judgment.jpg",
-  "isMasterpiece": true
+  "isMasterpiece": true,
+  "createdAt": "2026-12-08T06:27:21.710Z",
+  "updatedAt": "2026-12-08T06:27:21.710Z"
 }
 ```
 
@@ -190,16 +278,26 @@ Frontend React (`frontend/src/App.jsx`) terhubung langsung ke REST API NestJS:
 
 ## Panduan Menjalankan Proyek
 
-### 1. Menjalankan Backend (NestJS)
-Buka terminal dan jalankan:
+### 1. Menyiapkan PostgreSQL Lokal
+Jalankan server PostgreSQL melalui Docker Compose yang sudah disediakan (port host `5433` agar tidak bentrok dengan instalasi PostgreSQL lain di `5432`):
+```bash
+cd backend
+docker compose up -d
+```
+Jika memakai PostgreSQL yang sudah terpasang di komputer, cukup buat basis data `renaissance_gallery` lalu sesuaikan `DATABASE_URL` di `.env`.
+
+### 2. Menjalankan Backend (NestJS)
 ```bash
 cd backend
 npm install
+cp .env.example .env      # sesuaikan DATABASE_URL bila perlu
+npx prisma migrate dev    # membuat/menyelaraskan tabel di basis data
+npm run db:seed           # opsional: memuat enam karya seni awal
 npm run start:dev
 ```
-Backend akan aktif di `http://localhost:3000`.
+Backend akan aktif di `http://localhost:3000`. Perintah tambahan: `npm run db:generate` (regenerasi Prisma Client setelah mengubah schema) dan `npm run db:studio` (Prisma Studio).
 
-### 2. Menjalankan Frontend (React + Vite)
+### 3. Menjalankan Frontend (React + Vite)
 Buka terminal baru dan jalankan:
 ```bash
 cd frontend

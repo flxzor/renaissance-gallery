@@ -5,115 +5,40 @@ import {
 } from '@nestjs/common';
 import { CreateArtworkDto } from './dto/create-artwork.dto.js';
 import { UpdateArtworkDto } from './dto/update-artwork.dto.js';
-import { Artwork } from './entities/artwork.entity.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { Prisma, type Artwork } from '../generated/prisma/client.js';
 
+/**
+ * Logika bisnis karya seni. Seluruh data kini disimpan permanen di
+ * PostgreSQL melalui Prisma Client, menggantikan array in-memory Pekan 9.
+ */
 @Injectable()
 export class ArtworksService {
-  private artworks: Artwork[] = [
-    {
-      id: 'art-001',
-      title: 'Mona Lisa',
-      artist: 'Leonardo da Vinci',
-      year: 1503,
-      period: 'Renaissance Tinggi',
-      description:
-        'Potret setengah badan yang diyakini menggambarkan Lisa Gherardini, istri seorang pedagang Florence. Teknik sfumato membuat peralihan cahaya dan bayangan tampak lembut. Kini tersimpan di Museum Louvre, Paris.',
-      image:
-        'https://upload.wikimedia.org/wikipedia/commons/thumb/e/ec/Mona_Lisa%2C_by_Leonardo_da_Vinci%2C_from_C2RMF_retouched.jpg/960px-Mona_Lisa%2C_by_Leonardo_da_Vinci%2C_from_C2RMF_retouched.jpg',
-      isMasterpiece: true,
-    },
-    {
-      id: 'art-002',
-      title: 'The Birth of Venus',
-      artist: 'Sandro Botticelli',
-      year: 1485,
-      period: 'Renaissance Awal',
-      description:
-        'Venus tiba di pantai di atas kerang, ditiup angin Zephyrus dan disambut salah satu Horae. Salah satu lukisan bertema mitologi klasik paling terkenal dari masa Renaissance, koleksi Galeri Uffizi, Florence.',
-      image:
-        'https://upload.wikimedia.org/wikipedia/commons/thumb/0/0b/Sandro_Botticelli_-_La_nascita_di_Venere_-_Google_Art_Project_-_edited.jpg/960px-Sandro_Botticelli_-_La_nascita_di_Venere_-_Google_Art_Project_-_edited.jpg',
-      isMasterpiece: true,
-    },
-    {
-      id: 'art-003',
-      title: 'The School of Athens',
-      artist: 'Raphael',
-      year: 1511,
-      period: 'Renaissance Tinggi',
-      description:
-        'Fresko di Stanza della Segnatura, Vatikan, yang mengumpulkan para filsuf dan ilmuwan Yunani kuno dalam satu ruang arsitektural berperspektif. Plato dan Aristoteles berdiri di pusat komposisi.',
-      image:
-        'https://upload.wikimedia.org/wikipedia/commons/thumb/4/49/%22The_School_of_Athens%22_by_Raffaello_Sanzio_da_Urbino.jpg/960px-%22The_School_of_Athens%22_by_Raffaello_Sanzio_da_Urbino.jpg',
-      isMasterpiece: true,
-    },
-    {
-      id: 'art-004',
-      title: 'The Creation of Adam',
-      artist: 'Michelangelo',
-      year: 1512,
-      period: 'Renaissance Tinggi',
-      description:
-        'Panel fresko pada langit-langit Kapel Sistina, Vatikan, yang menampilkan Tuhan mengulurkan tangan kepada Adam. Celah sempit di antara kedua jari menjadi salah satu citra paling dikenal dalam seni Barat.',
-      image:
-        'https://upload.wikimedia.org/wikipedia/commons/thumb/5/5b/Michelangelo_-_Creation_of_Adam_%28cropped%29.jpg/960px-Michelangelo_-_Creation_of_Adam_%28cropped%29.jpg',
-      isMasterpiece: true,
-    },
-    {
-      id: 'art-005',
-      title: 'Primavera',
-      artist: 'Sandro Botticelli',
-      year: 1480,
-      period: 'Renaissance Awal',
-      description:
-        'Alegori musim semi di taman jeruk dengan Venus di tengah, bersama Tiga Graces, Mercurius, dan Flora. Lukisan panel ini dikaitkan dengan lingkungan keluarga Medici dan kini berada di Galeri Uffizi, Florence.',
-      image:
-        'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1d/Sandro_Botticelli_-_La_Primavera_-_Google_Art_Project.jpg/960px-Sandro_Botticelli_-_La_Primavera_-_Google_Art_Project.jpg',
-      isMasterpiece: false,
-    },
-    {
-      id: 'art-006',
-      title: 'The Last Supper',
-      artist: 'Leonardo da Vinci',
-      year: 1498,
-      period: 'Renaissance Tinggi',
-      description:
-        'Mural di dinding refektori Santa Maria delle Grazie, Milan, yang menangkap saat Yesus mengumumkan bahwa salah satu muridnya akan mengkhianatinya. Perspektif linier mengarahkan pandangan ke sosok Kristus.',
-      image:
-        'https://upload.wikimedia.org/wikipedia/commons/thumb/4/4b/%C3%9Altima_Cena_-_Da_Vinci_5.jpg/960px-%C3%9Altima_Cena_-_Da_Vinci_5.jpg',
-      isMasterpiece: true,
-    },
-  ];
+  constructor(private readonly prisma: PrismaService) {}
 
-  create(createArtworkDto: CreateArtworkDto): Artwork {
-    const isDuplicate = this.artworks.some(
-      (item) =>
-        item.title.trim().toLowerCase() ===
-        createArtworkDto.title.trim().toLowerCase(),
-    );
+  async create(createArtworkDto: CreateArtworkDto): Promise<Artwork> {
+    await this.ensureTitleIsUnique(createArtworkDto.title);
 
-    if (isDuplicate) {
-      throw new ConflictException(
-        `Karya seni dengan judul '${createArtworkDto.title}' sudah ada dalam koleksi`,
-      );
-    }
-
-    const newArtwork: Artwork = {
-      id: `art-${Date.now()}`,
-      image: '',
-      isMasterpiece: false,
-      ...createArtworkDto,
-    };
-
-    this.artworks.unshift(newArtwork);
-    return newArtwork;
+    return this.prisma.artwork.create({
+      data: {
+        title: createArtworkDto.title,
+        artist: createArtworkDto.artist,
+        year: createArtworkDto.year,
+        period: createArtworkDto.period,
+        description: createArtworkDto.description,
+        image: createArtworkDto.image ?? '',
+        isMasterpiece: createArtworkDto.isMasterpiece ?? false,
+      },
+    });
   }
 
-  findAll(): Artwork[] {
-    return this.artworks;
+  findAll(): Promise<Artwork[]> {
+    // Terbaru lebih dahulu, meniru perilaku unshift() pada penyimpanan array.
+    return this.prisma.artwork.findMany({ orderBy: { createdAt: 'desc' } });
   }
 
-  findOne(id: string): Artwork {
-    const artwork = this.artworks.find((item) => item.id === id);
+  async findOne(id: string): Promise<Artwork> {
+    const artwork = await this.prisma.artwork.findUnique({ where: { id } });
     if (!artwork) {
       throw new NotFoundException(
         `Karya seni dengan ID '${id}' tidak ditemukan`,
@@ -122,48 +47,105 @@ export class ArtworksService {
     return artwork;
   }
 
-  update(id: string, updateArtworkDto: UpdateArtworkDto): Artwork {
-    const index = this.artworks.findIndex((item) => item.id === id);
-    if (index === -1) {
-      throw new NotFoundException(
-        `Karya seni dengan ID '${id}' tidak ditemukan`,
-      );
-    }
+  async update(
+    id: string,
+    updateArtworkDto: UpdateArtworkDto,
+  ): Promise<Artwork> {
+    await this.findOne(id);
 
     if (updateArtworkDto.title) {
-      const isDuplicate = this.artworks.some(
-        (item) =>
-          item.id !== id &&
-          item.title.trim().toLowerCase() ===
-            updateArtworkDto.title?.trim().toLowerCase(),
-      );
-      if (isDuplicate) {
-        throw new ConflictException(
-          `Karya seni dengan judul '${updateArtworkDto.title}' sudah ada dalam koleksi`,
-        );
-      }
+      await this.ensureTitleIsUnique(updateArtworkDto.title, id);
     }
 
-    this.artworks[index] = {
-      ...this.artworks[index],
-      ...updateArtworkDto,
-    };
-
-    return this.artworks[index];
+    try {
+      return await this.prisma.artwork.update({
+        where: { id },
+        data: updateArtworkDto,
+      });
+    } catch (error) {
+      this.rethrowIfNotFound(error, id);
+      throw error;
+    }
   }
 
-  remove(id: string): { message: string; deletedArtwork: Artwork } {
-    const index = this.artworks.findIndex((item) => item.id === id);
-    if (index === -1) {
+  async remove(
+    id: string,
+  ): Promise<{ message: string; deletedArtwork: Artwork }> {
+    await this.findOne(id);
+
+    try {
+      const deletedArtwork = await this.prisma.artwork.delete({ where: { id } });
+      return {
+        message: `Karya seni '${deletedArtwork.title}' berhasil dihapus`,
+        deletedArtwork,
+      };
+    } catch (error) {
+      this.rethrowIfNotFound(error, id);
+      throw error;
+    }
+  }
+
+  /**
+   * Statistik koleksi: jumlah karya, jumlah masterpiece, sebaran per periode,
+   * serta rentang tahun pembuatan.
+   */
+  async getStatistics() {
+    const [totalArtworks, masterpieceCount, perPeriod, yearRange] =
+      await Promise.all([
+        this.prisma.artwork.count(),
+        this.prisma.artwork.count({ where: { isMasterpiece: true } }),
+        this.prisma.artwork.groupBy({
+          by: ['period'],
+          _count: { _all: true },
+          orderBy: { _count: { period: 'desc' } },
+        }),
+        this.prisma.artwork.aggregate({
+          _min: { year: true },
+          _max: { year: true },
+        }),
+      ]);
+
+    return {
+      totalArtworks,
+      masterpieceCount,
+      oldestYear: yearRange._min.year,
+      newestYear: yearRange._max.year,
+      perPeriod: perPeriod.map((group) => ({
+        period: group.period,
+        count: group._count._all,
+      })),
+    };
+  }
+
+  /** Cegah duplikasi judul tanpa membedakan huruf besar/kecil. */
+  private async ensureTitleIsUnique(
+    title: string,
+    excludeId?: string,
+  ): Promise<void> {
+    const duplicate = await this.prisma.artwork.findFirst({
+      where: {
+        title: { equals: title.trim(), mode: 'insensitive' },
+        ...(excludeId ? { id: { not: excludeId } } : {}),
+      },
+      select: { id: true },
+    });
+
+    if (duplicate) {
+      throw new ConflictException(
+        `Karya seni dengan judul '${title}' sudah ada dalam koleksi`,
+      );
+    }
+  }
+
+  /** Terjemahkan error Prisma "record not found" menjadi HTTP 404. */
+  private rethrowIfNotFound(error: unknown, id: string): void {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === 'P2025'
+    ) {
       throw new NotFoundException(
         `Karya seni dengan ID '${id}' tidak ditemukan`,
       );
     }
-
-    const [deletedArtwork] = this.artworks.splice(index, 1);
-    return {
-      message: `Karya seni '${deletedArtwork.title}' berhasil dihapus`,
-      deletedArtwork,
-    };
   }
 }
