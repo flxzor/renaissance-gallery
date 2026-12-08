@@ -4,6 +4,10 @@ GET {{baseUrl}}/artworks
 
 ###
 
+GET {{baseUrl}}/artworks/stats
+
+###
+
 GET {{baseUrl}}/artworks/art-001
 
 ###
