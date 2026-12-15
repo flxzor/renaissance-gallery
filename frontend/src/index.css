@@ -535,6 +535,39 @@ p {
   margin-top: 1.5rem;
 }
 
+/* ---------- Auth ---------- */
+.site-nav__user {
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.auth-tabs {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+  border-bottom: 1px solid var(--line);
+}
+.auth-tab {
+  padding: 0.55rem 1.1rem;
+  border: none;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--muted);
+  font: 600 0.95rem/1 var(--font-ui);
+  cursor: pointer;
+}
+.auth-tab:hover {
+  color: var(--ink);
+}
+.auth-tab.is-active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+.btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
 /* ---------- Footer ---------- */
 .site-footer {
   padding-block: 2rem;

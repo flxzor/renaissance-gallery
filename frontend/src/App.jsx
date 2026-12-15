@@ -3,8 +3,18 @@ import Header from "./components/Header";
 import GalleryStats from "./components/GalleryStats";
 import ArtworkList from "./components/ArtworkList";
 import ArtworkForm from "./components/ArtworkForm";
+import AuthForm from "./components/AuthForm";
 
-const API_URL = "http://localhost:3000/artworks";
+const API_BASE = "http://localhost:3000";
+const API_URL = `${API_BASE}/artworks`;
+
+function readStoredUser() {
+  try {
+    return JSON.parse(localStorage.getItem("gallery_user") || "null");
+  } catch {
+    return null;
+  }
+}
 
 function App() {
   const [artworks, setArtworks] = useState([]);
@@ -13,6 +23,10 @@ function App() {
   const [editingArtwork, setEditingArtwork] = useState(null);
   const [notice, setNotice] = useState("");
   const [serverError, setServerError] = useState("");
+  const [token, setToken] = useState(() => localStorage.getItem("gallery_token") || "");
+  const [user, setUser] = useState(readStoredUser);
+  const [authOpen, setAuthOpen] = useState(false);
+  const [authMode, setAuthMode] = useState("login");
 
   const fetchArtworks = async () => {
     setLoading(true);
@@ -34,14 +48,80 @@ function App() {
     fetchArtworks();
   }, []);
 
+  // Validasi token tersimpan saat aplikasi dibuka.
+  useEffect(() => {
+    if (!token) return;
+    fetch(`${API_BASE}/auth/me`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then(async (response) => {
+        if (response.status === 401) {
+          clearSession();
+        } else if (response.ok) {
+          const profile = await response.json();
+          setUser(profile);
+          localStorage.setItem("gallery_user", JSON.stringify(profile));
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   useEffect(() => {
     if (!notice) return;
     const timer = setTimeout(() => setNotice(""), 4000);
     return () => clearTimeout(timer);
   }, [notice]);
 
+  const clearSession = () => {
+    localStorage.removeItem("gallery_token");
+    localStorage.removeItem("gallery_user");
+    setToken("");
+    setUser(null);
+  };
+
+  const handleLogout = () => {
+    clearSession();
+    setIsFormOpen(false);
+    setServerError("");
+    setNotice("Kamu telah keluar dari akun.");
+  };
+
+  const openAuth = (mode = "login") => {
+    setAuthMode(mode);
+    setAuthOpen(true);
+    setIsFormOpen(false);
+    setServerError("");
+  };
+
+  const handleAuthSuccess = (data) => {
+    localStorage.setItem("gallery_token", data.accessToken);
+    localStorage.setItem("gallery_user", JSON.stringify(data.user));
+    setToken(data.accessToken);
+    setUser(data.user);
+    setAuthOpen(false);
+    setServerError("");
+    setNotice(`Selamat datang, ${data.user.name || data.user.email}!`);
+  };
+
+  const handleUnauthorized = () => {
+    clearSession();
+    setAuthOpen(true);
+    setAuthMode("login");
+    setNotice("Silakan masuk kembali untuk melanjutkan.");
+  };
+
+  const authHeaders = () => ({
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${token}`,
+  });
+
   const handleFormSubmit = async (values, id) => {
     setServerError("");
+    if (!token) {
+      openAuth("login");
+      return;
+    }
+
     const payload = {
       title: values.title.trim(),
       artist: values.artist.trim(),
@@ -56,9 +136,13 @@ function App() {
       if (id) {
         const response = await fetch(`${API_URL}/${id}`, {
           method: "PATCH",
-          headers: { "Content-Type": "application/json" },
+          headers: authHeaders(),
           body: JSON.stringify(payload),
         });
+        if (response.status === 401) {
+          handleUnauthorized();
+          return;
+        }
         const result = await response.json();
 
         if (!response.ok) {
@@ -76,9 +160,13 @@ function App() {
       } else {
         const response = await fetch(API_URL, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: authHeaders(),
           body: JSON.stringify(payload),
         });
+        if (response.status === 401) {
+          handleUnauthorized();
+          return;
+        }
         const result = await response.json();
 
         if (!response.ok) {
@@ -102,10 +190,19 @@ function App() {
   };
 
   const handleDeleteArtwork = async (id) => {
+    if (!token) {
+      openAuth("login");
+      return;
+    }
     try {
       const response = await fetch(`${API_URL}/${id}`, {
         method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
       });
+      if (response.status === 401) {
+        handleUnauthorized();
+        return;
+      }
       const result = await response.json();
 
       if (!response.ok) {
@@ -121,12 +218,21 @@ function App() {
   };
 
   const handleOpenCreate = () => {
+    if (!token) {
+      setNotice("Masuk atau daftar terlebih dahulu untuk menambah karya seni.");
+      openAuth("login");
+      return;
+    }
     setEditingArtwork(null);
     setServerError("");
     setIsFormOpen(true);
   };
 
   const handleOpenEdit = (artwork) => {
+    if (!token) {
+      openAuth("login");
+      return;
+    }
     setEditingArtwork(artwork);
     setServerError("");
     setIsFormOpen(true);
@@ -144,7 +250,12 @@ function App() {
         Lewati ke koleksi
       </a>
 
-      <Header onOpenForm={handleOpenCreate} />
+      <Header
+        onOpenForm={handleOpenCreate}
+        user={user}
+        onOpenAuth={openAuth}
+        onLogout={handleLogout}
+      />
 
       <main>
         <section className="hero">
@@ -175,6 +286,17 @@ function App() {
         <section id="statistik" className="section container">
           <GalleryStats artworks={artworks} />
         </section>
+
+        {authOpen && (
+          <section id="akun" className="section container">
+            <AuthForm
+              mode={authMode}
+              onModeChange={setAuthMode}
+              onSuccess={handleAuthSuccess}
+              onClose={() => setAuthOpen(false)}
+            />
+          </section>
+        )}
 
         {isFormOpen && (
           <section id="tambah" className="section container">

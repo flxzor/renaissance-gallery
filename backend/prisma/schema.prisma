@@ -12,6 +12,17 @@ datasource db {
   provider = "postgresql"
 }
 
+/// Akun pengguna yang dapat menambahkan dan mengelola karya seni.
+/// Password selalu disimpan dalam bentuk hash bcrypt, bukan teks asli.
+model User {
+  id        String   @id @default(cuid())
+  name      String?
+  email     String   @unique
+  password  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
 /// Karya seni era Renaissance yang menjadi entitas utama katalog.
 model Artwork {
   id            String   @id @default(cuid())

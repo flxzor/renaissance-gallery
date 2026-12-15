@@ -1,4 +1,5 @@
 @baseUrl = http://localhost:3000
+@token = tempel-accessToken-dari-auth.http
 
 GET {{baseUrl}}/artworks
 
@@ -17,6 +18,7 @@ GET {{baseUrl}}/artworks/art-999
 ###
 
 POST {{baseUrl}}/artworks
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -32,6 +34,7 @@ Content-Type: application/json
 ###
 
 POST {{baseUrl}}/artworks
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -47,6 +50,7 @@ Content-Type: application/json
 ###
 
 POST {{baseUrl}}/artworks
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -60,6 +64,7 @@ Content-Type: application/json
 ###
 
 PATCH {{baseUrl}}/artworks/art-001
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -70,6 +75,7 @@ Content-Type: application/json
 ###
 
 PATCH {{baseUrl}}/artworks/art-999
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -79,7 +85,9 @@ Content-Type: application/json
 ###
 
 DELETE {{baseUrl}}/artworks/art-002
+Authorization: Bearer {{token}}
 
 ###
 
 DELETE {{baseUrl}}/artworks/art-999
+Authorization: Bearer {{token}}
