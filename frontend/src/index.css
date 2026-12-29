@@ -528,6 +528,49 @@ p {
   color: var(--error);
   font-weight: 600;
 }
+.form-info {
+  margin: 1.25rem 0 0;
+  padding: 0.7rem 1rem;
+  background: #eef6ee;
+  border-left: 4px solid #2f6b3a;
+  color: #234d2b;
+  font-weight: 600;
+}
+.ai-assist {
+  margin-bottom: 1.75rem;
+  padding: 1rem 1.15rem 1.25rem;
+  background: #fbf6ee;
+  border: 1px dashed var(--field-border);
+}
+.ai-assist__head h3 {
+  margin: 0.15rem 0 0.35rem;
+  font-size: 1.2rem;
+}
+.ai-assist__hint {
+  margin-bottom: 0.75rem;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+.ai-assist label {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.ai-assist textarea {
+  width: 100%;
+  min-height: 5rem;
+  padding: 0.7rem 0.85rem;
+  border: 1.5px solid var(--field-border);
+  background: #fffdf8;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+  resize: vertical;
+}
+.ai-assist__actions {
+  margin-top: 0.85rem;
+}
 .form-actions {
   display: flex;
   flex-wrap: wrap;

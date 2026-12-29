@@ -15,7 +15,8 @@ Aplikasi katalog digital karya seni era Renaissance yang dibangun menggunakan ar
 8. [Pengujian REST Client](#pengujian-rest-client)
 9. [Integrasi Frontend & Backend](#integrasi-frontend--backend)
 10. [Panduan Menjalankan Proyek](#panduan-menjalankan-proyek)
-11. [Dokumentasi Fungsi Backend](./docs/README.md)
+11. [Integrasi Layanan AI (Tugas 13)](#integrasi-layanan-ai-tugas-13)
+12. [Dokumentasi Fungsi Backend](./docs/README.md)
 
 ---
 
@@ -273,6 +274,27 @@ Frontend React (`frontend/src/App.jsx`) terhubung langsung ke REST API NestJS:
 - **Menambah Data**: Form tambah karya memanggil `POST /artworks`, memperbarui daftar karya di layar secara reaktif.
 - **Mengubah Data**: Tombol "Ubah" pada kartu karya seni membuka form edit untuk memanggil `PATCH /artworks/:id`.
 - **Menghapus Data**: Tombol "Hapus" memicu pemanggilan `DELETE /artworks/:id` dan memperbarui state lokal.
+
+---
+
+## Integrasi Layanan AI (Tugas 13)
+
+Fitur **Draf Karya Seni dengan AI**: pengguna yang sudah login menulis catatan bebas, lalu AI (Groq API) mengubahnya menjadi draf field form `Artwork`.
+
+- **Endpoint:** `POST /ai/artwork-draft` (privat, Bearer JWT, rate limit 10/menit per IP).
+- **Input:** `{ "notes": "..." }` (10-1500 karakter, divalidasi DTO + `ValidationPipe`).
+- **Output:** `{ draft, meta }` - hanya draf, tidak menulis ke database.
+- **API key:** disimpan di `backend/.env` sebagai `GROQ_API_KEY` (lihat `backend/.env.example`), tidak pernah dikirim ke frontend.
+- **Normalisasi output:** `normalizeArtworkDraft()` di `backend/src/ai/artwork-draft.normalizer.ts` memvalidasi tiap field dan memberi nilai fallback bila format tidak sesuai.
+- **Human-in-the-loop:** frontend mengisi form dengan draf; data baru tersimpan setelah pengguna menekan tombol simpan.
+- **Pengujian manual:** koleksi request di `backend/ai.http`.
+
+```bash
+# backend/.env
+GROQ_API_KEY="kunci-api-groq-anda"   # gratis di https://console.groq.com/keys
+GROQ_MODEL="llama-3.3-70b-versatile"
+GROQ_API_BASE_URL="https://api.groq.com/openai/v1"
+```
 
 ---
 

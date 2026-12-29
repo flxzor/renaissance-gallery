@@ -305,6 +305,8 @@ function App() {
               onSubmit={handleFormSubmit}
               onClose={handleCloseForm}
               serverError={serverError}
+              token={token}
+              onUnauthorized={handleUnauthorized}
             />
           </section>
         )}
