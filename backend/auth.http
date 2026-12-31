@@ -1,4 +1,4 @@
-@baseUrl = http://localhost:3000
+@baseUrl = http://localhost:3000/api
 @email = uji.auth@example.com
 @password = RahasiaKuat123
 

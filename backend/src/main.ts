@@ -9,7 +9,21 @@ async function bootstrap() {
   });
 
   app.use(helmet());
-  app.enableCors();
+
+  // Batasi origin hanya bila CORS_ORIGIN diisi (pisahkan dengan koma).
+  // Kosong = semua origin diizinkan, sama seperti perilaku sebelumnya.
+  const allowedOrigins = process.env.CORS_ORIGIN?.split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  if (allowedOrigins && allowedOrigins.length > 0) {
+    app.enableCors({ origin: allowedOrigins });
+  } else {
+    app.enableCors();
+  }
+
+  // Semua rute dilayani di bawah /api agar cocok dengan rewrite Vercel
+  // (/api/(.*) -> service backend) dan proxy Vite saat pengembangan lokal.
+  app.setGlobalPrefix('api');
 
   app.useGlobalPipes(
     new ValidationPipe({

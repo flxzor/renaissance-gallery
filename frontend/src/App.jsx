@@ -4,8 +4,8 @@ import GalleryStats from "./components/GalleryStats";
 import ArtworkList from "./components/ArtworkList";
 import ArtworkForm from "./components/ArtworkForm";
 import AuthForm from "./components/AuthForm";
+import { API_BASE } from "./api";
 
-const API_BASE = "http://localhost:3000";
 const API_URL = `${API_BASE}/artworks`;
 
 function readStoredUser() {
