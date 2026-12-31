@@ -1,4 +1,4 @@
-import 'dotenv/config';
+import './env.js';
 import {
   Injectable,
   Logger,
@@ -16,6 +16,7 @@ if (!connectionString) {
   );
 }
 
+// DATABASE_URL dari .env.local Neon adalah koneksi pooled, cocok untuk runtime.
 const adapter = new PrismaPg({ connectionString });
 
 /**

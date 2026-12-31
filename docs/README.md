@@ -11,6 +11,7 @@ Backend ini mengimplementasikan pola arsitektur MVC (Model-View-Controller):
 - **Controller**: `ArtworksController` yang menerima request HTTP, memetakan routing, dan mendelegasikan tugas ke Service melalui Dependency Injection. `ArtworksStatsController` menambahkan satu endpoint statistik.
 - **Service**: `ArtworksService` yang mengelola logika bisnis, operasi CRUD ke PostgreSQL melalui `PrismaService`, dan validasi aturan domain (seperti duplikasi data dan keberadaan resource).
 - **PrismaService**: Provider `@Global()` pada `src/prisma/prisma.service.ts` yang membungkus `PrismaClient` beserta lifecycle koneksi database.
+- **Modul AI (Tugas 13)**: `src/ai/` - `AiController` (`POST /ai/artwork-draft`, privat dengan `JwtAuthGuard` + throttle 10/menit), `AiService` (memanggil Groq API memakai `GROQ_API_KEY` dari `.env`), dan `normalizeArtworkDraft()` (validasi tiap field + fallback).
 
 ---
 

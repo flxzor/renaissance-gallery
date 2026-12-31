@@ -1,0 +1,87 @@
+@baseUrl = http://localhost:3000/api
+@email = uji.auth@example.com
+@password = RahasiaKuat123
+
+### 1. Register — buat akun (10/menit per IP)
+# @name register
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "name": "Pengguna Uji",
+  "email": "{{email}}",
+  "password": "{{password}}"
+}
+
+### 2. Login — simpan accessToken dari response (5/menit per IP)
+# @name login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "password": "{{password}}"
+}
+
+@token = {{login.response.body.accessToken}}
+
+### 3. GET /auth/me dengan token -> 200
+GET {{baseUrl}}/auth/me
+Authorization: Bearer {{token}}
+
+### 4. GET /auth/me tanpa token -> 401
+GET {{baseUrl}}/auth/me
+
+### 5. GET /auth/me token palsu -> 401
+GET {{baseUrl}}/auth/me
+Authorization: Bearer token-palsu
+
+### 6. POST /artworks tanpa token -> 401
+POST {{baseUrl}}/artworks
+Content-Type: application/json
+
+{
+  "title": "Uji Tanpa Token",
+  "artist": "Tester",
+  "year": 1500,
+  "period": "Renaissance",
+  "description": "Harus ditolak 401 karena tidak ada Authorization header."
+}
+
+### 7. POST /artworks dengan token -> 201
+# @name createArtwork
+POST {{baseUrl}}/artworks
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "Uji Dengan Token {{$timestamp}}",
+  "artist": "Tester",
+  "year": 1500,
+  "period": "Renaissance",
+  "description": "Berhasil dibuat karena memakai Bearer token yang valid."
+}
+
+### 8. PATCH /artworks/{id} dengan token -> 200
+@artworkId = {{createArtwork.response.body.id}}
+PATCH {{baseUrl}}/artworks/{{artworkId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "year": 1501,
+  "isMasterpiece": true
+}
+
+### 9. DELETE /artworks/{id} dengan token -> 200 (bersihkan data uji)
+DELETE {{baseUrl}}/artworks/{{artworkId}}
+Authorization: Bearer {{token}}
+
+### 10. Login password salah -> 401 (ulangi cepat 5x untuk lihat 429)
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "password": "PasswordSalah123"
+}

@@ -1,11 +1,21 @@
 import { useState } from "react";
 
-function Header({ onOpenForm }) {
+function Header({ onOpenForm, user, onOpenAuth, onLogout }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = () => setMenuOpen(false);
 
   const handleOpenForm = () => {
     onOpenForm();
+    closeMenu();
+  };
+
+  const handleOpenAuth = (mode) => {
+    onOpenAuth(mode);
+    closeMenu();
+  };
+
+  const handleLogout = () => {
+    onLogout();
     closeMenu();
   };
 
@@ -56,6 +66,43 @@ function Header({ onOpenForm }) {
                 Tambah Koleksi
               </button>
             </li>
+            {user ? (
+              <>
+                <li className="site-nav__user">
+                  <span>Halo, {user.name || user.email}</span>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    className="btn btn--outline btn--small"
+                    onClick={handleLogout}
+                  >
+                    Keluar
+                  </button>
+                </li>
+              </>
+            ) : (
+              <>
+                <li>
+                  <button
+                    type="button"
+                    className="btn btn--outline btn--small"
+                    onClick={() => handleOpenAuth("login")}
+                  >
+                    Masuk
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    className="btn btn--outline btn--small"
+                    onClick={() => handleOpenAuth("register")}
+                  >
+                    Daftar
+                  </button>
+                </li>
+              </>
+            )}
           </ul>
         </nav>
       </div>

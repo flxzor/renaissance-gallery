@@ -11,3 +11,5 @@ Thumbs.db
 *.tsbuildinfo
 .agents
 .claude
+.neon
+.vercel
