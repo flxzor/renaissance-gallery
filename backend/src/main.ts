@@ -38,4 +38,10 @@ async function bootstrap() {
 
   await app.listen(process.env.PORT ?? 3000);
 }
-await bootstrap();
+// Jangan pakai top-level await: runtime Vercel memuat modul ini lalu mengambil
+// alih app.listen(). Top-level await membuat modul tidak selesai dimuat sehingga
+// setiap request menggantung ~60 detik lalu gagal (INTERNAL_FUNCTION_INVOCATION_FAILED).
+void bootstrap().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});
