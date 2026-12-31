@@ -292,7 +292,7 @@ Fitur **Draf Karya Seni dengan AI**: pengguna yang sudah login menulis catatan b
 ```bash
 # backend/.env
 GROQ_API_KEY="kunci-api-groq-anda"   # gratis di https://console.groq.com/keys
-GROQ_MODEL="llama-3.3-70b-versatile"
+GROQ_MODEL="qwen/qwen3.8-27b"
 GROQ_API_BASE_URL="https://api.groq.com/openai/v1"
 ```
 

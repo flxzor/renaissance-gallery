@@ -14,7 +14,7 @@ import {
 } from './artwork-draft.normalizer.js';
 
 const DEFAULT_BASE_URL = 'https://api.groq.com/openai/v1';
-const DEFAULT_MODEL = 'llama-3.3-70b-versatile';
+const DEFAULT_MODEL = 'qwen/qwen3.8-27b';
 const REQUEST_TIMEOUT_MS = 15_000;
 
 const SYSTEM_PROMPT = `Kamu adalah asisten katalog karya seni Renaissance.
@@ -136,6 +136,14 @@ export class AiService {
       if (response.status === 401 || response.status === 403) {
         throw new BadGatewayException(
           'Permintaan ke layanan AI ditolak oleh penyedia (kunci API tidak valid atau kedaluwarsa). Periksa GROQ_API_KEY di backend/.env.',
+        );
+      }
+      if (response.status === 404) {
+        this.logger.warn(
+          `Model AI "${params.model}" tidak ditemukan di penyedia. Periksa GROQ_MODEL di backend/.env.`,
+        );
+        throw new BadGatewayException(
+          'Model AI yang dikonfigurasi tidak tersedia di penyedia. Periksa GROQ_MODEL di backend/.env.',
         );
       }
       if (response.status === 429) {
