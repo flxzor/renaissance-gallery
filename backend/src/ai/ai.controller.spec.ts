@@ -1,7 +1,6 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { JwtModule, JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
-import { ThrottlerModule } from '@nestjs/throttler';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AiController } from './ai.controller.js';
@@ -16,7 +15,6 @@ describe('POST /ai/artwork-draft (HTTP)', () => {
   beforeEach(async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [
-        ThrottlerModule.forRoot([{ ttl: 60_000, limit: 100 }]),
         JwtModule.register({ global: true, secret: 'rahasia-uji' }),
       ],
       controllers: [AiController],
